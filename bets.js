@@ -13,7 +13,7 @@ const BETS=[
  {id:'worm',t:'Ride under a worm',time:9,x:2.8,why:'Something is moving',ok:g=>g.worms.some(w=>w.t<1),p:(g,s)=>g.under-s.under}];
 const foe=g=>(2-g.r.phase)*4+g.r.hp;
 const KILLS=[{id:'spear',t:'Run it through',x:1.5,win:.24,how:'Leap and spear it'},{id:'drag',t:'Drag it',x:2.4,win:.15,how:'Hook it off the wheel'},{id:'worm',t:'Feed the worm',x:4,win:.085,how:'Let the desert eat'}];
-const HAULKILLS=[KILLS[0],{id:'ball',t:'Its own ball',x:2.4,win:.15,how:'Swing it at its head'},KILLS[2]],killsFor=g=>g.r.kind?HAULKILLS:KILLS;
+const HAULKILLS=[KILLS[0],{id:'ball',t:'Its own ball',x:2.4,win:.15,how:'Swing it at its head'},KILLS[2]],TWINKILLS=[KILLS[0],{id:'disc',t:'Its own disc',x:2.4,win:.15,how:'Catch it, throw it back'},KILLS[2]],killsFor=g=>[KILLS,HAULKILLS,TWINKILLS][g.r.kind];
 const newBook=bank=>({bank,offer:null,live:null,next:5.5,last:'',won:0,lost:0,net:0,ev:[]});
 const stakeOf=b=>Math.min(b.bank,Math.max(20,Math.round(b.bank*.02)*10));
 function tickBook(b,g,dt){
@@ -22,7 +22,7 @@ function tickBook(b,g,dt){
   if(L.d.fail&&L.d.fail(g,L.s))settleLive(b,false);else if(L.p>=1)settleLive(b,true);else if(u>=1)settleLive(b,!!L.d.end)}
  else if(b.offer){b.offer.t+=dt;if(b.offer.t>5.5){b.offer=null;b.next=2.5;b.ev.push('gone')}}
  else if((b.next-=dt*g.slow)<=0){if(b.bank<20||g.r.stun>0){b.next=1;return}const c=BETS.filter(d=>d.id!==b.last&&d.ok(g));const hot=c.filter(d=>d.id==='worm'||d.id==='rock'||d.id==='ram');const d=hot.length&&g.R()<(hot[0].id!=="rock"?.7:.25)?hot[Math.floor(g.R()*hot.length)]:c[Math.floor(g.R()*c.length)];if(!d){b.next=1;return}
-  b.last=d.id;b.offer={d,t:0,x:Math.round((d.x+(g.R()-.4)*.4)*10)/10,stake:stakeOf(b)};b.ev.push('offer');if(!(g.slowT>0)){g.slowTo=.45;g.slowT=1}}}
+  b.last=d.id;b.offer={d,t:0,x:Math.round((d.x+(g.R()-.4)*.4)*(g.parts.slip?1.2:1)*10)/10,stake:stakeOf(b)};b.ev.push('offer');if(!(g.slowT>0)){g.slowTo=.45;g.slowT=1}}}
 function accept(b,g){const o=b.offer;if(!o||g.mode!=='play')return false;b.bank-=o.stake;b.live={d:o.d,x:o.x,stake:o.stake,t:0,p:0,s:{hits:g.hits,graze:g.graze,scrapes:g.scrapes,lowT:g.lowT,v:g.p.v,foe:foe(g),under:g.under,rams:g.rams}};b.offer=null;b.ev.push('accept');return true}
 function settleLive(b,ok,push){const L=b.live;b.live=null;b.next=4;if(push&&!ok){b.bank+=L.stake;b.ev.push(['push',L]);return}if(ok){const v=Math.round(L.stake*L.x);b.bank+=v;b.won++;b.net+=v-L.stake;b.ev.push(['win',L,v])}else{b.lost++;b.net-=L.stake;b.ev.push(['lose',L])}}
 if(typeof module!=='undefined')module.exports={BETS,newBook,tickBook,accept,KILLS};

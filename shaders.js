@@ -10,7 +10,7 @@ float skyV(vec3 d,float sk,float cl){float a=atan(d.x,d.z)+.08,e=d.y-.17;float h
  return clamp(h*.68+s*.3-cl*.16,0.,.999)*13.;}`;
 const WORLD=HEAD+`
 in vec2 uv;out vec4 o;
-uniform vec3 cp,cr,cu,cf;uniform float F,asp,T,sk;uniform int ch;uniform vec4 rk[8];uniform vec4 wm[2];uniform vec4 sh2[2];uniform sampler2D fx,crew;
+uniform vec3 cp,cr,cu,cf;uniform float F,asp,T,sk,room;uniform int ch;uniform vec4 rk[8];uniform vec4 wm[2];uniform vec4 sh2[2];uniform sampler2D fx,crew;
 float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+1.),f.x),f.y);}
 // keep in step with ground() in show.js
@@ -62,7 +62,42 @@ float city(float a){ // far skyline, height by heading
   else if(r>.3){float w=abs(f);h=max(h,w<.08?.10+.2*r:(w<.17&&w>.0?.0:0.));if(w<.15)h=max(h,.02);}}
  return h*smoothstep(1.35,.3,abs(a+.1));}
 ${SKYF}
+// the garage: one lamp, a corrugated wall, and things that fell off riders
+float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float cyl(vec3 p,float r,float h){return max(length(p.xz)-r,abs(p.y)-h);}
+uniform vec4 lb[28];uniform int nb;
+float cap2(vec3 p,vec4 a,vec4 b){vec3 q=p-a.xyz,l=b.xyz-a.xyz;float h=clamp(dot(q,l)/max(dot(l,l),1e-4),0.,1.);return length(q-l*h)-mix(a.w,b.w,h);}
+// the drone, sunk into a work slab so the mechanic can get at it
+float SB=0.;
+float slab(vec3 p){SB=0.;vec3 c=p-vec3(0,5.05,3.9);float o=bx(c,vec3(2.,3.45,.55));if(o>.7)return o-.05;
+ float d=bx(c,vec3(1.9,3.35,.34)),f=max(o,-bx(c,vec3(1.72,3.17,2.)));float s=min(d,f);M=2.;SB=1.;if(f<d){M=3.;SB=0.;}
+ float b=9.;for(int i=0;i<nb;i++)b=min(b,cap2(p,lb[i*2],lb[i*2+1]));float k=.2,h=clamp(.5+.5*(d-b)/k,0.,1.);float m=mix(d,b,h)-k*h*(1.-h);if(m<s){s=m;if(b<d+.03){M=3.;SB=2.;}}
+ for(int i=0;i<4;i++){vec3 q=c-vec3(i<2?-1.81:1.81,(i==0||i==2)?1.1:-1.5,-.55);float g=bx(q,vec3(.17,.42,.14));if(g<s){s=g;M=6.;SB=0.;}}
+ return s;}
+float BD=0.;
+float garage(vec3 p){M=2.;BD=0.;float rb=.09*smoothstep(-.3,.3,sin(p.x*4.2));float d=4.-p.z-rb*step(1.3,p.y);
+ if(nb>0){float m0=M,e=slab(p);if(e>=d)M=m0;else BD=SB;d=min(d,e);}add(d,p.y,1.);add(d,13.-p.y,2.);add(d,12.5-p.x,2.);
+ add(d,bx(p-vec3(0,.6,3.9),vec3(30.,.7,.25)),6.);
+ vec3 q=p-vec3(0,9.55,3.2);add(d,max(length(q.yz)-.16,abs(q.x)-6.2),3.);for(int i=0;i<2;i++){float s=i==0?-5.2:5.2;add(d,bx(p-vec3(s,9.7,3.6),vec3(.16,.42,.5)),3.);}
+ q=p-vec3(0,8.75,3.);add(d,max(length(q.xz)-.07,abs(q.y)-.8),3.);
+ for(int i=0;i<2;i++){float y=i==0?2.6:6.9;add(d,bx(p-vec3(3.05,y,3.5),vec3(.8,.12,.5)),3.);}
+ q=p-vec3(8.9,7.6,3.45);add(d,length(vec2(length(q.xy)-1.7,q.z))-.2,3.);float a=mod(atan(q.y,q.x),1.2566)-.6283;float l=length(q.xy);add(d,max(length(vec2(sin(a)*l,q.z))-.09,l-1.7),3.);
+ add(d,bx(p-vec3(8.9,4.4,3.1),vec3(2.5,.11,.9)),3.);add(d,cyl(p-vec3(7.4,5.1,3.),.45,.62),6.);add(d,cyl(p-vec3(8.6,4.9,2.9),.34,.42),6.);add(d,bx(p-vec3(10.1,5.,3.),vec3(.75,.5,.5)),2.);
+ add(d,bx(p-vec3(9.6,1.1,2.),vec3(1.5,1.1,1.2)),2.);add(d,length(p-vec3(6.9,.95,1.6))-.95,6.);
+ for(int i=0;i<3;i++){float f=float(i);vec3 c=p-vec3(0,11.2-f*.35-.5*cos(p.x*.32+f),3.5);add(d,length(c.yz)-.07,3.);}
+ q=p-vec3(1.4,11.4,-.6);add(d,max(length(q.xz)-mix(1.5,.25,clamp((q.y+.5),0.,1.)),abs(q.y)-.5),3.);add(d,max(length(q.xz)-.05,abs(q.y-1.4)-1.),3.);
+ return d*.85;}
 void main(){
+ if(room>.5){vec2 s0=(uv*2.-1.)*vec2(asp,1.);vec3 rd=normalize(cf*F+cr*s0.x+cu*s0.y);float t=.2,d=0.;vec3 p;for(int i=0;i<90;i++){p=cp+rd*t;d=garage(p);if(d<.004*t+.004)break;t+=d;if(t>60.)break;}
+  float m=garage(p)*0.+M,bd=BD;vec2 e=vec2(.03,0);vec3 n=normalize(vec3(garage(p+e.xyy)-garage(p-e.xyy),garage(p+e.yxy)-garage(p-e.yxy),garage(p+e.yyx)-garage(p-e.yyx)));
+  vec3 lp=vec3(1.4,10.6,-.6),L=lp-p;float dl=length(L);L/=dl;float df=max(dot(n,L),0.),cone=smoothstep(.45,.8,L.y),fl=.94+.06*step(.04,fract(sin(floor(T*9.))*43.7));
+  float sh=1.,u=.15;for(int i=0;i<22;i++){float g=garage(p+L*u);sh=min(sh,7.*g/u);u+=clamp(g,.06,.9);if(sh<.02||u>dl-1.3)break;}sh=clamp(sh,0.,1.);
+  float lum=.07+(df*sh*cone*1.5+.16*df)*fl*34./(12.+dl*dl*.34);float rim=pow(1.-max(dot(n,-rd),0.),3.);if(m==3.)lum+=.22*rim+.05;
+  if(m==1.)lum*=.55+.45*step(.12,abs(fract(p.x*.25+.5)-.5)*2.);
+  if(p.z>3.7&&p.y>1.3){vec2 k=(p.xy-vec2(3.3,4.6))/vec2(1.,3.8);lum*=1.-.6*exp(-dot(k,k)*1.3);}
+  if(bd==1.)lum=lum*.22+.03;if(bd==2.){float q=max(dot(n,normalize(vec3(-.45,.75,-.6))),0.);lum=.2+.8*q*q+.25*max(0.,-n.z)*sh;}
+  if(p.y>11.05&&dl<1.7&&n.y<-.2){lum=1.;m=7.;}
+  o=vec4(clamp(lum,0.,1.),(m==7.?3.:m)/16.,0.,1.);vec3 f=texture(fx,uv).rgb;float fm=max(f.r,max(f.g,f.b));if(fm>.12)o=vec4(fm,9./16.,f.g>.8*fm?0.:(f.b>f.r?.5:1.),1.);return;}
  vec2 s=(uv*2.-1.)*vec2(asp,1.);vec3 rd=normalize(cf*F+cr*s.x+cu*s.y);
  vec3 L=normalize(vec3(.42,.42,.62));
  float t=.5,lum=0.,mat=0.;bool hit=false;vec3 p;float dt=0.;
