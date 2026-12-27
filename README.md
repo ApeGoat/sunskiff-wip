@@ -2,7 +2,9 @@
 
 First draft. Expect rough edges.
 
-Alien TV runs a death race. Every rider wears a bomb that goes off if it slows down. You send drones, and you bet on them.
+Death matches are illegal on alien TV. Races are not. So every rider wears a bomb that goes off if it slows down, and now it is a race. You would never survive it, so you send drones, and you bet on them.
+
+Two rivals so far: the Weaver and the Hauler.
 
 **Play:** https://apegoat.github.io/sunskiff-wip/
 
@@ -29,7 +31,8 @@ python -m http.server
 
 - `game.js`: rules, attacks, finishing kills
 - `bets.js`: live bets and payouts
-- `bodies.js`: jointed bodies and their animation
+- `bodies.js`: jointed bodies for your drone and the Weaver
+- `hauler.js`: the Hauler's body
 - `riders.js`: portraits
 - `shaders.js`: turns the 3D desert into text characters
-- `show.js`: drawing, menus, runs, input, sound
+- `show.js`: drawing, desk, race poster, runs, input, sound
