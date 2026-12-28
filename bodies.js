@@ -57,7 +57,8 @@ function buildYou(B,g){const p=g.p,j=B.j,o=[],S=1.6,[roll,pitch,yaw]=j.roll;cons
  tag('pump');if(G9.cell){for(const e of[-.42,.42]){const b=V3.add(q.hip,[.12,0,e]);L3(V3.add(b,[0,-.3,0]),V3.add(b,[0,.22,0]),.19,.19,'l');o.push({t:'d',a:W(V3.add(b,[.05,.34,0])),r:.1,f:'a',z:-.6})}}
  tag('cell');if(G9.sniff){const b=V3.add(q.hd,[-.05,.42,.38]);L3(V3.add(q.hd,[-.05,.1,.25]),b,.05,.05,'m');hoop(V3.add(b,[0,.1,.1]),.34,'x',.06,'l',-.5);o.push({t:'d',a:W(V3.add(b,[.1,.1,.1])),r:.1,f:'a',z:-.8})}
  tag('sniff');if(G9.slip){const b=V3.mix(eF,hF,.5);o.push({t:'p',pts:[[.05,.34,-.3],[.05,.34,.3],[.05,-.3,.3],[.05,-.3,-.3]].map(v=>W(V3.add(b,v))),f:'k',e:'l',z:-.8});for(let i=0;i<3;i++)L3(V3.add(b,[.08,.2-i*.18,-.2]),V3.add(b,[.08,.2-i*.18,.02+i*.08]),.04,.04,'a',-1.1)}
- tag('slip');if(G9.tip&&!G9.disc&&!g.hung&&p.charge>.5&&p.throwT>.6)for(const e of[-1,1]){const t0=V3.add(hB,[0,.05,1.2+p.charge*.8]);L3(t0,V3.add(t0,[0,e*.26,.18]),.07,.07,'l');L3(V3.add(t0,[0,e*.26,.18]),V3.add(t0,[0,e*.26,.6]),.07,.06,'a')}
+ tag('slip');if(G9.mask){for(const e of[-.3,.3]){const c=V3.add(q.ch,[-.4,.25,e]),t0=V3.add(c,[-.25,1.05,e*.8]);L3(c,t0,.06,.04,'l',.1);o.push({t:'d',a:W(t0),r:.13,f:'a',z:-.2});L3(V3.add(c,[-.12,.55,e*.4-.22]),V3.add(c,[-.12,.55,e*.4+.22]),.04,.04,'m',.1)}}
+ tag('mask');if(G9.tip&&!G9.disc&&!g.hung&&p.charge>.5&&p.throwT>.6)for(const e of[-1,1]){const t0=V3.add(hB,[0,.05,1.2+p.charge*.8]);L3(t0,V3.add(t0,[0,e*.26,.18]),.07,.07,'l');L3(V3.add(t0,[0,e*.26,.18]),V3.add(t0,[0,e*.26,.6]),.07,.06,'a')}
  tag('tip');
  // hood, dark face, visor
  const h=q.hd,look=clamp((g.r.x-p.x)*.05,-.5,.5);o.push({t:'c',a:W(V3.add(h,[0,.02,0])),b:W(V3.add(h,[-.08,.16,-.42])),r1:.4,r2:.12,f:'m'});o.push({t:'d',a:W(V3.add(h,[.2+look*.1,-.02,.17])),r:.27,f:'k',z:-.35});o.push({t:'c',a:W(V3.add(h,[.37,.04,.08])),b:W(V3.add(h,[.16+look*.2,.04,.42])),r1:.07,r2:.07,f:'a',z:-.6});

@@ -4,7 +4,9 @@ First draft. Expect rough edges.
 
 Death matches are illegal on alien TV. Races are not. So every rider wears a bomb that goes off if it slows down, and now it is a race. You would never survive it, so you send drones, and you bet on them.
 
-Three rivals so far: the Weaver, the Hauler and the Twins. Break them, pick up the scrap, and bolt their parts onto your next drone.
+Three riders on the first planet: the Weaver, the Diver and the Skipper. Break them, pick up the scrap, and bolt their parts onto your next drone.
+
+Between races there is a mystery to solve: strangers in your inbox, a wall to pin clues on, and two missions so far.
 
 **Play:** https://apegoat.github.io/sunskiff-wip/
 
@@ -31,9 +33,12 @@ python -m http.server
 
 - `game.js`: rules, attacks, finishing kills
 - `bets.js`: live bets and payouts
-- `bodies.js`: jointed bodies for your drone and the Weaver
-- `hauler.js`: the Hauler's body
-- `twins.js`: the Twins' bodies
-- `riders.js`: portraits
+- `story.js`: every word of the plot, easy to edit
+- `bodies.js`: jointed body for your drone
+- `brine.js`: the Weaver, the Diver and the Skipper
+- `hauler.js`, `twins.js`: riders waiting for later planets
+- `volunteers.js`: random volunteers who race on the stream
+- `truck.js`, `tape.js`: the two missions
+- `riders.js`, `pfp.js`: portraits and profile pictures
 - `shaders.js`: turns the 3D desert into text characters
-- `show.js`: drawing, desk, garage, stream chat, race poster, runs, input, sound
+- `show.js`: drawing, desk, garage, stream, chat, wall, race poster, runs, input, sound
