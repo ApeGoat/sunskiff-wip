@@ -398,11 +398,16 @@ addEventListener('keydown',e=>{if(demo||shownRes)return;if(e.code==='KeyE'||e.co
 const fit=()=>{document.body.classList.toggle('turn',innerHeight>innerWidth);size()};addEventListener('resize',fit);new ResizeObserver(size).observe(tv);fit();
 for(let i=0;i<200;i++)advance(1/60,bot(G));
 window.__g={junk:()=>junk('s2',shopWin()),get tb(){return twinB},wreck(a){wrecks=a},get shed(){return shed},bank(v){bank=v},set(k,ph){G=newGame(77,ph,1,k);ce=null;pz0=null;trailP=[];trailR=[];closeUp=0;shed.met=[9,9,9];played=9;trailQ=[];G.parts=window.__p||{}},get G(){return G},set demo(v){demo=v},get book(){return book},kill,take,run(n,b,at){for(let i=0;i<n;i++){advance(1/60,b?bot(G):G.mode==='finish'?{x:0,boost:G.fin.st==='aim'&&G.fin.t>AIM-.02}:{x:0,y:0,boost:G.p.v<34});T+=1/60;if(!demo)tickBook(book,G,1/60);bodies(1/60)}},shot(){storm=0;uiAt=-9;frame(1e-4);if(!demo)software(0);gl.finish()},stop(){running=false;stopAll=true}};let stopAll=false;
+// the graphics card can drop the page (sleep, driver reset). Come back by reloading, and do not charge a drone for it
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{if(run&&run.live){run.live=false;saveRun()}location.reload()});
 let last=0;
-function tick(n){requestAnimationFrame(tick);if(stopAll||!W||document.hidden)return;const raw=(n-last)/1000;last=n;const dt=Math.min(.05,Math.max(.001,raw));T+=dt;storm=Math.max(0,storm-dt*2.2);if(!demo&&G.p.dead>1)storm=Math.max(storm,Math.min(1,(G.p.dead-1)*1.4));else if(!demo&&G.kick>.5)storm=Math.max(storm,(G.kick-.5)*.35);
+const rerace=()=>{G=newGame(++seed,0,1,seed%3);ce=null;pz0=null;trailP=[];trailR=[];trailQ=[]};
+// if anything ever breaks on the stream, cut to the next race instead of sitting on a dead frame
+function tick(n){requestAnimationFrame(tick);if(stopAll||!W||document.hidden||gl.isContextLost())return;try{live(n)}catch(e){console.error(e);if(demo&&!PG)rerace()}}
+function live(n){const raw=(n-last)/1000;last=n;const dt=Math.min(.05,Math.max(.001,raw));T+=dt;storm=Math.max(0,storm-dt*2.2);if(!demo&&G.p.dead>1)storm=Math.max(storm,Math.min(1,(G.p.dead-1)*1.4));else if(!demo&&G.kick>.5)storm=Math.max(storm,(G.kick-.5)*.35);
  slowF=slowF*.96+Math.min(.1,raw)*.04;if(slowF>.03&&Q3[mode9]>.66&&T>3){Q3[mode9]-=.12;slowF=.016;size()}
  let left=dt;const inp=demo?(G.mode==='finish'?{x:0,boost:G.fin.st==='aim'&&G.fin.t>AIM-.03}:bot(G)):input();if(demo&&G.fin&&G.fin.st==='pick'&&G.fin.t>1.4)chooseKill(G,killsFor(G)[seed%3].id,.2);while(left>0&&!PG){const h=Math.min(left,1/60);if(!demo)tickBook(book,G,h);advance(h,inp);left-=h}
- if(PG){}else if(demo){if(G.mode!=='play'&&(G.p.dead>4||G.r.dead>4)){G=newGame(++seed,0,1,seed%3);ce=null;pz0=null;trailP=[];trailR=[]}}else{hum();if(!shownRes)software(dt);$('thr').style.setProperty('--c',clamp((G.p.v-10)/40,0,1));$('thr').classList.toggle('on',!!G.p.on);$('thr').classList.toggle('dry',!!G.p.low);if(!shownRes&&(G.p.dead>2.4||G.r.dead>3.2))endFight()}
+ if(PG){}else if(demo){if(G.mode!=='play'&&(G.p.dead>4||G.r.dead>4))rerace()}else{hum();if(!shownRes)software(dt);$('thr').style.setProperty('--c',clamp((G.p.v-10)/40,0,1));$('thr').classList.toggle('on',!!G.p.on);$('thr').classList.toggle('dry',!!G.p.low);if(!shownRes&&(G.p.dead>2.4||G.r.dead>3.2))endFight()}
  if(demo&&!PG)deskTick(dt);if(calm)G.kick=0;PG?posterFrame(dt):frame(dt)}
 requestAnimationFrame(tick);
 }

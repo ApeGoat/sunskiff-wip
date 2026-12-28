@@ -6,7 +6,7 @@ function ground(x,z){const roll=.55*Math.sin(z*.09)+.3*Math.sin(z*.17+x*.15)+.35
 function newGame(seed=1,phase=0,heat=1,kind=0){let s=seed;const R=()=>{s=(s*16807)%2147483647;return s/2147483647};
  return{R,t:0,mode:'play',slow:1,ev:[],shots:[],spears:[],rocks:[],worms:[],lasers:[],nextRock:90,sky:[1,.45,0][phase],heat,kick:0,graze:0,hits:0,scrapes:0,lowT:0,under:0,rams:0,parts:{},throws:0,mines:[],slams:[],discs:[],fin:null,
  p:{x:0,z:0,vx:0,v:42,fuse:0,inv:0,charge:.35,boost:0,throwT:9,hurtT:9,reach:0,reachSide:1,dead:0,sx:0,sy:0},
- r:{x:0,z:36,vx:0,hop:0,vy:0,hp:4,phase,kind,bx:4,by:1,bz:32,ram:null,sweep:null,line:null,tw:null,hitI:0,slot:1,shuf:1.7,hurtT:9,pose:'idle',poseT:0,act:null,at:0,wait:1.6,k:0,dead:0,stun:0,arms:4}}}
+ r:{x:0,z:36,vx:0,hop:0,vy:0,hp:4,phase,kind,bx:4,by:1,bz:32,ram:null,sweep:null,line:null,tw:kind===2?(phase<2?[{x:-6,z:36,h:0,pt:9,s:0},{x:6,z:36,h:0,pt:9,s:1}]:[{x:0,z:36,h:0,pt:9,s:0}]):null,hitI:0,slot:1,shuf:1.7,hurtT:9,pose:'idle',poseT:0,act:null,at:0,wait:1.6,k:0,dead:0,stun:0,arms:4}}}
 const PHASES=[[['fan','ring','fan','wall'],['spiral','laser','wall','spiral','fan'],['flower','worm','laser','spiral','worm','ring']],
  [['mines','slam','ram','slam'],['sweep','mines','ram','slam'],['pound','ram','slam','sweep','mines','ram']],
  [['fans','discs','scissor','line'],['line','discs','fans','scissor'],['ghost','dive','discs','ghost','dive']]];
