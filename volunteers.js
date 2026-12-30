@@ -58,10 +58,10 @@ const LUCKY=1/400; // riders do lose to a volunteer. You could watch all night a
 function castVol(g,who,look){g.vol={...(look||rollVol(Math.random()*9999)),who};const lucky=Math.random()<LUCKY;g.va={...REST,aim:0,st:'wait',t:0,cd:1.4+Math.random(),n:0,close:0,lucky,doom:lucky?999:20+Math.random()*22};g.bolts=[];g.beam=null;
  // the camera joins late: the rider has already been hit a few times
  g.r.hp=lucky?1.6:1+Math.random()*3;if(lucky)g.r.phase=2;if(g.r.kind===2&&g.r.phase===2)g.r.tw.length=1;return g}
-function chip(g,n,big){const r=g.r,T=foeAt(g);r.hitI=T.i;if(r.hp-n<=0&&r.phase===2&&!g.va.lucky)n=Math.max(0,r.hp-.35);r.hp-=n;r.hurtT=0;g.kick=Math.max(g.kick,big?.6:.12);g.ev.push([big?'hitR':'chip',T.x,T.z]);if(r.hp<=0)hitR(g,0)}
+function chip(g,n,big){const r=g.r,T=foeAt(g);if(g.esc){if(g.esc.caught)return;n=escChip(g);if(n>.4)big=1}r.hitI=T.i;if(r.hp-n<=0&&r.phase===2&&!g.va.lucky&&!g.esc)n=Math.max(0,r.hp-.35);r.hp-=n;r.hurtT=0;g.kick=Math.max(g.kick,big?.6:.12);g.ev.push([big?'hitR':'chip',T.x,T.z]);if(r.hp<=0)hitR(g,0)}
 // the same careful autopilot, until their nerve or their engine goes
 function volInp(g){if(g.mode==='won')return{x:g.p.v>12?bot(g).x:0,y:0,boost:false};const a=g.va,over=g.t-a.doom,o=bot(g);if(over>0){a.panic=Math.min(1,a.panic+.02);o.x=clamp(o.x*.5+Math.sin(g.t*3.1)*.7,-1,1);if(over>4||Math.sin(g.t*5)>0)o.boost=false}return o}
-function volAct(g,dt){const p=g.p,r=g.r,v=g.vol,a=g.va,e=k=>1-Math.exp(-dt*k),T=foeAt(g),play=g.mode==='play';a.hurt=p.hurtT;a.rec+=dt;a.roll+=dt*Math.min(1.3,p.v/REF);
+function volAct(g,dt){if(g.esc)escPost(g,dt);const p=g.p,r=g.r,v=g.vol,a=g.va,e=k=>1-Math.exp(-dt*k),T=foeAt(g),play=g.mode==='play';a.hurt=p.hurtT;a.rec+=dt;a.roll+=dt*Math.min(1.3,p.v/REF);
  // they won: the bomb is switched off, so for once somebody is allowed to stop
  if(g.mode==='won'){a.won=(a.won||0)+dt;a.off=a.won>1;p.fuse=0;p.low=false;p.boost=0;p.v=a.won<.7?p.v:Math.max(0,p.v-dt*(p.v>9?13:7));if(p.v<9)a.cheer+=(1-a.cheer)*e(4)}
  a.t+=dt;a.wr=p.dead;
@@ -77,7 +77,7 @@ function volAct(g,dt){const p=g.p,r=g.r,v=g.vol,a=g.va,e=k=>1-Math.exp(-dt*k),T=
   else{a.glow=Math.min(1,a.t/1.1);if(a.t>1.2){go('beam');a.s0=Math.random()<.5?-1:1;g.ev.push(['shot',2])}}}
  else if(a.st==='beam'){a.aim=1;a.glow=1;a.rec=.12;const u=a.t/.95;g.beam={x:T.x+a.s0*mixn(9,-7,u),z:T.z,u};if(Math.abs(g.beam.x-T.x)<3){a.n+=dt;if(a.n>.07){a.n=0;chip(g,.2,0)}}if(u>=1){g.beam=null;go('wait',1.6+Math.random())}}
  else if(a.st==='dash'){close=1;p.inv=Math.max(p.inv,.25);r.wait=9;r.vx*=1-e(4);const tx=clamp(T.x-a.side*[5.2,8,4.2,0,4.6,6.4][r.kind],-33,33),x0=p.x;p.x+=(tx-p.x)*e(a.t>.4?5:2.5);p.vx=mixn(p.vx,(p.x-x0)/Math.max(dt,.001),.3);p.boost=Math.max(p.boost,a.t<1?1:.3);
-  const H=v.wep==='pipe'?[1.45]:[1.35,1.85,2.35],h=H[a.n];if(h===undefined){a.sw+=(0-a.sw)*e(4);if(a.t>H[H.length-1]+.5){r.wait=.7;if(Math.random()<.45&&!a.lucky){p.inv=0;hurt(g,.24,9);p.vx=-a.side*26}go('wait',2.4+Math.random()*1.4)}}
+  const H=v.wep==='pipe'?[1.45]:[1.35,1.85,2.35],h=H[a.n];if(h===undefined){a.sw+=(0-a.sw)*e(4);if(a.t>H[H.length-1]+.5){r.wait=.7;if(Math.random()<.45&&!a.lucky&&!g.esc){p.inv=0;hurt(g,.24,9);p.vx=-a.side*26}go('wait',(g.esc?5.5:2.4)+Math.random()*1.4)}}
   else{const w=h-a.t;a.sw+=((w>.13?-1:1)-a.sw)*e(w>.13?7:26);if(w<=0){a.n++;if(T.z-p.z<9){chip(g,v.wep==='pipe'?1.1:.42,v.wep==='pipe'||a.n===3);r.vx=a.side*(v.wep==='pipe'?16:7);r.wait=9;if(!r.dead&&g.mode==='play'&&a.n===H.length)r.stun=.8}}}}
  a.close+=(close-a.close)*e(close?3.2:2.2);
  if(a.panic>.4&&Math.random()<dt*14)g.ev.push(['smoke',p.x,p.z])}

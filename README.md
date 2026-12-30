@@ -6,7 +6,7 @@ Death matches are illegal on alien TV. Races are not. So every rider wears a bom
 
 Three riders on the first planet: the Weaver, the Diver and the Skipper. Break them, pick up the scrap, and bolt their parts onto your next drone.
 
-Between races there is a mystery to solve: strangers in your inbox, a wall to pin clues on, and two missions so far.
+Between races there is a mystery to solve: strangers in your inbox, a wall to pin clues on, and three missions. That is the whole prologue.
 
 **Play:** https://apegoat.github.io/sunskiff-wip/
 
@@ -14,10 +14,13 @@ Between races there is a mystery to solve: strangers in your inbox, a wall to pi
 
 | | Phone | Computer |
 | --- | --- | --- |
-| Move | Slide your left thumb | Left and right arrows |
+| Move | Slide your left thumb | Arrows or A and D |
 | Boost | Hold BOOST | Hold space |
+| Slow-mo brake | Hold SLOW | Down arrow, S or right mouse |
 | Take a bet | Tap the window | E |
 | Pick a finishing kill | Tap it | 1, 2, 3 |
+| Menus | Tap | Mouse, or arrows and space |
+| Pause, back | Tap pause | Esc |
 
 Spears throw themselves when they are charged and you are in line with the rival.
 
@@ -38,7 +41,9 @@ python -m http.server
 - `brine.js`: the Weaver, the Diver and the Skipper
 - `hauler.js`, `twins.js`: riders waiting for later planets
 - `volunteers.js`: random volunteers who race on the stream
-- `truck.js`, `tape.js`: the two missions
+- `truck.js`, `tape.js`, `rig.js`: the three missions
+- `arms.js`: the monitors on their arms
+- `sfx.js`: every sound effect
 - `riders.js`, `pfp.js`: portraits and profile pictures
 - `shaders.js`: turns the 3D desert into text characters
-- `show.js`: drawing, desk, garage, stream, chat, wall, race poster, runs, input, sound
+- `show.js`: drawing, desk, garage, stream, chat, wall, race poster, runs, input

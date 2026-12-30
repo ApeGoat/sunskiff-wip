@@ -1,35 +1,41 @@
 'use strict';
 // The rules, with no drawing in here. World units: x across, z forward. Everyone rides at about REF.
-const REF=34,LINE=24,HALF=35,TAU=6.2832;
+const BRKV=38,REF=34,LINE=24,HALF=35,TAU=6.2832;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,mixn=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 function ground(x,z){const roll=.55*Math.sin(z*.09)+.3*Math.sin(z*.17+x*.15)+.35*Math.sin(x*.21+z*.05),ln=smooth(42,70,Math.abs(x)),a=x*.055+z*.031+Math.sin(z*.019)*.9,r=1-Math.abs(Math.sin(a)),b=1-Math.abs(Math.sin(x*.021-z*.043+1.3));return roll+ln*(Math.pow(r,1.5)*9+b*b*5)}
 function newGame(seed=1,phase=0,heat=1,kind=0){let s=seed;const R=()=>{s=(s*16807)%2147483647;return s/2147483647};
- return{R,t:0,mode:'play',slow:1,ev:[],shots:[],spears:[],rocks:[],worms:[],lasers:[],nextRock:90,sky:kind===3?0:[1,.45,0][phase],heat,kick:0,graze:0,hits:0,scrapes:0,lowT:0,under:0,rams:0,slips:0,parts:{},throws:0,mines:[],slams:[],discs:[],deep:[],foam:[],nets:[],foamed:0,fin:null,
+ return{R,t:0,mode:'play',slow:1,ev:[],shots:[],spears:[],rocks:[],worms:[],lasers:[],nextRock:90,sky:kind===3?0:[1,.45,0][phase],heat,kick:0,graze:0,pend:[],hits:0,scrapes:0,lowT:0,under:0,rams:0,slips:0,parts:{},throws:0,mines:[],slams:[],discs:[],deep:[],foam:[],nets:[],foamed:0,fin:null,
  p:{x:0,z:0,vx:0,v:42,fuse:0,inv:0,charge:.35,boost:0,throwT:9,hurtT:9,reach:0,reachSide:1,dead:0,sx:0,sy:0},
  r:{x:0,z:36,vx:0,hop:0,vy:0,hp:4,phase,kind,bx:4,by:1,bz:32,ram:null,sweep:null,line:null,tw:kind===2?(phase<2?[{x:-6,z:36,h:0,pt:9,s:0},{x:6,z:36,h:0,pt:9,s:1}]:[{x:0,z:36,h:0,pt:9,s:0}]):null,hitI:0,slot:1,shuf:1.7,hurtT:9,pose:'idle',poseT:0,act:null,at:0,wait:1.6,k:0,dead:0,stun:0,arms:4}}}
-const PHASES=[[['fan','ring','fan','wall'],['spiral','laser','wall','spiral','fan'],['flower','worm','laser','spiral','worm','ring']],
+const PHASES=[[['fan','ring','fan','wall'],['fan','laser','ring','spiral','wall'],['flower','ring','worm','laser','wall','spiral','fan']],
  [['mines','slam','ram','slam'],['sweep','mines','ram','slam'],['pound','ram','slam','sweep','mines','ram']],
  [['fans','discs','scissor','line'],['line','discs','fans','scissor'],['ghost','dive','discs','ghost','dive']],
  [['bottles','caps','brake'],['brake','crates','caps','brake','bottles'],['flares','brake','crates','brake','caps']],
- [['charges','bubbles','torpedo'],['foam','bubbles','charges','torpedo','bubbles'],['torpedo','foam','charges','bubbles','charges']],
- [['floats','net','floats','trawl'],['net','floats','trawl','net','floats'],['net','trawl','net','floats']]];
-const EASE=[.74,.87,1],SINK=[5,6.2,7.5];
+ [['charges','bubbles','torpedo'],['foam','bubbles','charges','torpedo','bubbles'],['charges','torpedo','foam','bubbles','charges','foam']],
+ [['floats','net','floats','trawl'],['net','floats','trawl','floats','net'],['net','floats','trawl','floats','net','floats']]];
+const EASE=[.72,.88,1.04],SINK=[4.4,6,7.4];
+// ---- what gets harder from one phase to the next. HEAL: how fast the drone cools down. DMG: how much a hit counts. BREAK9: the breather between attacks.
+const LV=(g,id,a,b,none)=>{const v=g.parts[id];return v>1?b:v?a:none};
+const HEAL=[.022,.013,.007],DMG=[.85,1.1,1.35],BREAK9=[1.2,.8,.5];
+// never ask for a dodge into a rock. The way out moves to a clear lane, and an attack that fills the sand waits until the rocks are past.
+const rocky=(g,x,w,far=95)=>g.rocks.some(o=>o.z>g.p.z-2&&o.z<g.p.z+far&&Math.abs(o.x-x)<w+o.r);
+function wayOut(g,x,w,lim=28){x=clamp(x,-lim,lim);if(!rocky(g,x,w))return x;for(let i=1;i<=6;i++)for(const s of[1,-1]){const q=x+s*i*2.6;if(Math.abs(q)<=lim&&!rocky(g,q,w))return q}return x}
 function shoot(g,x,z,vx,vz,r=.62){const e=EASE[g.r.phase]*g.heat*(g.r.kind===2?1.14:1);vx*=e;vz*=e;g.shots.push({x,z,vx,vz,r,t:0,g:0})}
 function step(g,inp,dt0){
- const p=g.p,r=g.r,ev=g.ev;g.t+=dt0;g.kick*=Math.exp(-dt0*4);g.slow+=((g.slowTo||1)-g.slow)*Math.min(1,dt0*8);if(g.slowT>0&&(g.slowT-=dt0)<=0)g.slowTo=1;const dt=dt0*g.slow;
+ const p=g.p,r=g.r,ev=g.ev;g.t+=dt0;g.kick*=Math.exp(-dt0*4);const bk9=!!inp.brake&&g.mode==='play'&&!g.esc&&p.v>(p.bk?LINE+.6:BRKV);if(bk9&&!p.bk)ev.push('brake');if(!bk9&&p.bk)ev.push('brakeoff');p.bk=bk9;p.br=(p.br||0)+((bk9?1:0)-(p.br||0))*Math.min(1,dt0*12);if(bk9){p.v=Math.max(LINE+.4,p.v-dt0*17);g.brT=(g.brT||0)+dt0}g.slow+=(Math.min(g.slowTo||1,bk9?.3:1)-g.slow)*Math.min(1,dt0*(bk9?16:8));if(g.slowT>0&&(g.slowT-=dt0)<=0)g.slowTo=1;const dt=dt0*g.slow;nearDone(g,dt);if(g.esc)inp=escort(g,inp,dt);
  g.sky+=((r.kind===3?0:r.phase===0?1:r.phase===1?.45:0)-g.sky)*Math.min(1,dt*.25);
  if(g.mode==='finish'){finish(g,inp,dt0,dt);return}
  if(g.mode==='play'||g.mode==='won'){
  // you: pushing forward gives speed, pulling back brakes, and both change how fast bullets reach you
  const sx=clamp(inp.x,-1,1),sy=0;p.sx=sx;p.sy=p.v<LINE+2&&!inp.boost?-.7:0;
  // speed is a water level: always sinking, and the button pushes it back up. Fast means bullets rush at you and the board turns wide; slow means tight turns.
- if(p.hop>0){p.hop=Math.max(0,p.hop-dt*11);if(!p.hop)p.leap=0}const bo=!!inp.boost&&g.mode==='play';if(bo&&!p.on)ev.push('boost');p.on=bo;p.boost+=((bo?1:0)-p.boost)*Math.min(1,dt*9);p.v=clamp(p.v+(bo?(g.parts.pump?26:21)*(1.15-p.v/70):-SINK[r.phase]*(g.parts.wheel?.62:1)*(g.parts.cell?.85:1))*dt,g.vol&&g.mode==='won'?0:8,50);
- const wide=clamp((p.v-24)/26,0,1)*(g.parts.blade?0:1),top=(22-wide*4)*(g.parts.fin?1.15:1);p.vx+=(sx*top-p.vx)*Math.min(1,dt*(9.5-wide*2+(g.parts.fin?2:0)));p.x+=p.vx*dt;if(Math.abs(p.x)>HALF){p.x=clamp(p.x,-HALF,HALF);p.vx*=-.2}
+ if(p.hop>0){p.hop=Math.max(0,p.hop-dt*11);if(!p.hop)p.leap=0}const bo=!!inp.boost&&g.mode==='play'&&!p.bk;if(bo&&!p.on)ev.push('boost');p.on=bo;p.boost+=((bo?1:0)-p.boost)*Math.min(1,dt*9);p.v=clamp(p.v+(bo?21*LV(g,'pump',1.25,1.4,1)*(1.15-p.v/70):-SINK[r.phase]*(g.parts.wheel?.6:1)*LV(g,'cell',.85,.75,1))*dt,g.vol&&g.mode==='won'?0:8,50);
+ const wide=clamp((p.v-24)/26,0,1)*(g.parts.blade?0:1),top=(22-wide*4)*LV(g,'fin',1.15,1.25,1)*(1+.6*(p.br||0));p.vx+=(sx*top-p.vx)*Math.min(1,dt*(9.5-wide*2+LV(g,'fin',2,3.5,0)));p.x+=p.vx*dt;if(Math.abs(p.x)>HALF){p.x=clamp(p.x,-HALF,HALF);p.vx*=-.2}
  p.z+=p.v*dt;p.inv-=dt;p.throwT+=dt;p.hurtT+=dt;p.reach=Math.max(0,p.reach-dt*2.6);if(g.foamed>0){g.foamed-=dt;p.v=Math.max(13,p.v-19*dt)}
- const slowNow=p.v<LINE&&g.mode==='play';if(p.fuse<1)p.fuse=clamp(p.fuse+(slowNow?dt/1.8:-dt*.022),0,1);p.low=slowNow;if(slowNow)g.lowT+=dt;
- if(!g.hook)p.charge=Math.min(1,p.charge+dt*(r.kind===3?.24:g.parts.disc?.16:.1)*(g.parts.coil?1.25:1));
+ const slowNow=p.v<LINE&&g.mode==='play';if(p.fuse<1)p.fuse=clamp(p.fuse+(slowNow?dt/1.8:-dt*(g.vol||r.kind===3?.022:HEAL[r.phase])),0,1);p.low=slowNow;if(slowNow)g.lowT+=dt;
+ if(!g.hook)p.charge=Math.min(1,p.charge+dt*(r.kind===3?.24:g.parts.disc?.16:.1)*LV(g,'coil',1.25,1.5,1));
  if(p.fuse>=1&&g.mode==='play'){g.mode='lost';p.dead=.001;g.kick=1;g.slowTo=.35;g.slowT=1.5;ev.push('boomP')}
- if(p.charge>=1&&!g.vol&&!g.tail&&!g.hook&&!r.bk&&!r.dead&&!r.ram&&!r.trawl&&r.z-p.z>14&&r.stun<=0&&(g.parts.disc?Math.abs(foeAt(g).x-p.x)<9:Math.abs(foeAt(g).x-p.x)<(g.parts.tip?8:5))&&g.mode==='play'&&p.throwT>.6){p.charge=0;p.throwT=0;p.pend=1}
+ if(p.charge>=1&&!g.vol&&!g.tail&&!g.hook&&!r.bk&&!r.dead&&!r.ram&&!r.trawl&&r.z-p.z>14&&r.stun<=0&&(g.parts.disc?Math.abs(foeAt(g).x-p.x)<9:Math.abs(foeAt(g).x-p.x)<LV(g,'tip',8,10,5))&&g.mode==='play'&&p.throwT>.6){p.charge=0;p.throwT=0;p.pend=1}
  if(p.pend&&p.throwT>.17){p.pend=0;const tg=foeAt(g).i,d=g.parts.disc&&r.kind!==3?1:0;g.spears.push({x:p.x,z:p.z+1.5,t:0,i:tg,d});g.throws++;if(g.parts.arm&&g.throws%2===0)g.spears.push({x:p.x+1.8,z:p.z-6,t:0,i:tg,d});ev.push('throw')}}
  else p.dead+=dt,p.v*=Math.exp(-dt*1.2),p.z+=p.v*dt;
  // the rival rides backwards ahead of you, matching your pace
@@ -39,18 +45,18 @@ function step(g,inp,dt0){
   else for(const o of g.rocks)if(r.hop<=0&&Math.abs(o.x-r.x)<o.r+2.5&&o.z<r.z+12&&o.z>r.z-2)r.vy=17,r.hop=.01;
   if(r.hop>0&&!r.ram){r.hop+=r.vy*dt;r.vy-=30*dt;if(r.hop<0)r.hop=0}
   r.hurtT+=dt;r.stun-=dt;r.at+=dt;
-  if(g.mode==='play'&&r.stun<=0)attack(g,dt);else if(r.stun>0)r.pose='stun'}
+  if(g.mode==='play'&&r.stun<=0&&!g.tut)attack(g,dt);else if(r.stun>0)r.pose='stun'}
  else{r.dead+=dt;r.z+=Math.max(0,20-r.dead*12)*dt}
  if(r.kind===3)truckMove(g,dt,inp);if(r.kind===1&&!r.dead)ballMove(g,dt);if(r.kind)hazards(g,dt);if(r.kind>3)brineHaz(g,dt);if(r.kind===2&&!r.dead)twinMove(g,dt);if(g.vol)volAct(g,dt);
  // shots
  for(const b of g.shots){b.t+=dt;b.x+=b.vx*dt;b.z+=(REF+b.vz)*dt;if(b.turn){const c=Math.cos(b.turn*dt),q=Math.sin(b.turn*dt),vx=b.vx;b.vx=vx*c-b.vz*q;b.vz=vx*q+b.vz*c}
   for(const o of g.rocks)if((b.x-o.x)**2+(b.z-o.z)**2<(o.r+.3)**2){b.dead=1;ev.push(['spark',b.x,b.z])}
-  const d=Math.hypot(b.x-p.x,b.z-p.z);if(g.mode==='play'){if(d<.42+b.r*.42&&p.inv<=0){b.dead=1;hurt(g,.23,12)}else if(d<(g.parts.sniff?3.5:2.7)&&!b.g&&p.inv<=0){b.g=1;g.graze++;p.charge=Math.min(1,p.charge+(g.parts.sniff?.075:.055));ev.push(['graze',b.x,b.z])}}
+  const d=Math.hypot(b.x-p.x,b.z-p.z);if(g.mode==='play'){if(d<.42+b.r*.42&&p.inv<=0){b.dead=1;hurt(g,.23,12)}else if(d<2.7&&!b.g&&p.inv<=0){b.g=1;near(g,.055)}}
   if(b.z<p.z-16||b.z>p.z+75||Math.abs(b.x)>60||b.t>9)b.dead=1}
  g.shots=g.shots.filter(b=>!b.dead);
  for(const a of g.spears){a.t+=dt;const T=foeI(g,a.i);
   if(a.back){a.x+=clamp((p.x-a.x)*3,-13,13)*dt;a.z-=(30)*dt;a.z+=(p.v-REF)*dt*.6+REF*dt;if(!a.g&&a.z<p.z+1.5){a.g=1;if(Math.abs(a.x-p.x)<3.4&&g.mode==='play'){a.dead=1;p.charge=Math.min(1,p.charge+.6);g.caught=(g.caught||0)+1;ev.push(['catch',p.x,p.z])}}if(a.z<p.z-20)a.dead=1;continue}
-  const H=a.d?[4.2,17]:g.parts.tip?[4,15]:[2.4,9];a.z+=(REF+(a.d?48:62))*dt;a.x+=clamp((T.x-a.x)*H[0],-H[1],H[1])*dt;
+  const H=a.d?[4.2,17]:g.parts.tip?LV(g,'tip',[4,15],[5,19]):[2.4,9];a.z+=(REF+(a.d?48:62))*dt;a.x+=clamp((T.x-a.x)*H[0],-H[1],H[1])*dt;
   if(r.ram&&r.ram.go)a.d?a.back=1:a.dead=1;if(!a.dead&&!a.back&&!r.dead&&a.z>T.z-1){if(Math.abs(a.x-T.x)<(a.d?3.6:2.8)&&r.stun<=0&&g.mode==='play'){r.hitI=a.i;hitR(g,a.d?.5:1);a.d?a.back=1:a.dead=1}else if(a.d&&a.z>T.z+5)a.back=1;else if(a.z>r.z+50)a.dead=1}
   if(!a.d)for(const o of g.rocks)if(Math.hypot(a.x-o.x,a.z-o.z)<o.r)a.dead=1,ev.push(['spark',a.x,a.z])}
  g.spears=g.spears.filter(a=>!a.dead&&a.t<(a.d?6:3));
@@ -82,7 +88,7 @@ function finish(g,inp,dt0,dt){const p=g.p,r=g.r,f=g.fin;f.t+=dt0;p.throwT+=dt;p.
 }
 // ---- mission one, the Courier: hook the crate, then let go of boost so your weight tears the straps. The bomb still hates slow.
 const GATE=110,CABLE=14;
-function truckMove(g,dt,inp){if(g.tail){tailMove(g,dt);return}const r=g.r,p=g.p;if(g.mode!=='play'){g.hook=null;return}
+function truckMove(g,dt,inp){if(g.tut)return;if(g.tail){tailMove(g,dt);return}const r=g.r,p=g.p;if(g.mode!=='play'){g.hook=null;return}
  if(g.t>GATE){g.mode='lost';g.gate=1;g.hook=null;g.shots=[];g.ev.push('gate');return}
  const b=r.bk;if(b){b.t+=dt;const go=b.lock+.5;if(b.t<b.lock)b.x+=(clamp(p.x+p.vx*.15,-24,24)-b.x)*Math.min(1,dt*6);if(b.t<go)r.x+=(b.x-r.x)*Math.min(1,dt*7);const u=(b.t-go)/1.5;if(u>=0){if(!b.go){b.go=1;g.kick=Math.max(g.kick,.4);g.ev.push('ram')}b.done=u>.45;const back=Math.sin(Math.min(1,u)*Math.PI);r.z=mixn(p.z+33-(p.v-REF)*.45,p.z+4.5,back);r.vx=0;if(back>.86){const dx=Math.abs(p.x-r.x);if(dx<6.6&&p.inv<=0){hurt(g,.26,14);b.hit=1}else if(!b.hit&&!b.past&&dx<11.5){b.past=1;g.rams++;near(g,.3)}}if(u>=1)r.bk=null}}
  const h=g.hook;if(h){h.t+=dt;h.pull=!inp.boost?Math.min(1,h.pull+dt*5):0;if(p.hurtT<dt*2||Math.abs(p.x-r.x)>CABLE){g.hook=null;p.charge=.35;g.ev.push('snap');return}
@@ -117,7 +123,9 @@ function twinAct(g,t,ph,every,end){const r=g.r,p=g.p,tw=r.tw;if(!tw)return;const
 }
 function discAt(d,r,p,u=d.t/d.T){const q=(1-Math.cos(u*TAU))/2;return[d.x0+d.s*d.w*Math.sin(u*TAU),r.z-q*(r.z-p.z+8)]}
 // ---- the Hauler: a wrecking ball, mines, and a full-speed charge
-function near(g,c){g.graze++;g.p.charge=Math.min(1,g.p.charge+c);g.ev.push(['graze',g.p.x,g.p.z+1])}
+// a close call only counts once it has gone by. Get hit first and it is gone.
+function near(g,c){if(g.p.inv<=0)g.pend.push({t:.3,c})}
+function nearDone(g,dt){for(const q of g.pend)if((q.t-=dt)<=0){q.ok=1;if(g.mode==='play'){g.graze++;g.p.charge=Math.min(1,g.p.charge+q.c*LV(g,'sniff',1.5,2,1));g.ev.push(['graze',g.p.x,g.p.z+1])}}g.pend=g.pend.filter(q=>!q.ok)}
 function ramMove(g,dt){const r=g.r,p=g.p,m=r.ram;m.t+=dt;if(m.t<m.lock)m.x+=(clamp(p.x+p.vx*.25,-31,31)-m.x)*Math.min(1,dt*7);const go=m.lock+(m.w?.5:[.8,.7,.62][r.phase]);
  if(m.t<go){r.x+=(m.x-r.x)*Math.min(1,dt*5);r.z=p.z+mixn(33,37,smooth(0,go,m.t));r.vx=0;return}
  if(!m.go){m.go=1;g.ev.push('ram')}const a=m.t-go,D=.8/g.heat;if(a<D){r.x=m.x;const q=mixn(37,-26,Math.pow(a/D,1.25));r.z=p.z+q;if(Math.abs(q)<5&&g.mode==='play'){const dx=Math.abs(p.x-m.x);if(dx<(m.w||4.2)&&p.inv<=0){hurt(g,r.phase?.24:.19,14);p.vx=(p.x>=m.x?1:-1)*24;m.hit=1}}if(q<-5&&!m.past){m.past=1;g.kick=Math.max(g.kick,.5);if(!m.hit&&g.mode==='play'){g.rams++;if(Math.abs(p.x-m.x)<11)near(g,.4)}}}
@@ -133,7 +141,7 @@ function hazards(g,dt){const r=g.r,p=g.p,ev=g.ev,play=g.mode==='play';
  for(const m of g.mines){m.t+=dt;if(m.t<m.T)continue;if(!m.land){m.land=1;ev.push(['spark',m.x,m.z])}const d=Math.hypot(p.x-m.x,p.z-m.z);if(play&&d<1.9&&p.inv<=0){m.dead=1;hurt(g,r.phase?.18:.15,11);ev.push(['smash',m.x,m.z])}else if(d<4.6&&!m.g&&p.z>m.z-.5){m.g=1;if(play&&p.inv<=0)near(g,.12)}if(m.z<p.z-3&&!m.dead){m.dead=1;ev.push(['smash',m.x,m.z])}}
  g.mines=g.mines.filter(m=>!m.dead);
  for(const s of g.slams){s.t+=dt;const left=s.T-s.t;if(!s.done){const LK=[.75,.66,.6][r.phase];if(left>LK){s.x=clamp(p.x+p.vx*s.lead,-33,33);s.z=p.z+p.v*left+1}else if(!s.lock){s.lock=1;s.z=p.z+p.v*left+1}
-   if(left<=0){s.done=1;s.dt=0;s.z=s.z;g.kick=Math.max(g.kick,.6);ev.push(['slam',s.x,s.z]);const d=Math.hypot(p.x-s.x,p.z-s.z);if(play&&d<4&&p.inv<=0)hurt(g,r.phase?.21:.17,12);else if(play&&d<8)near(g,.2);const n=[7,9,11][r.phase],to=Math.atan2(p.x-s.x,p.z-s.z);for(let i=0;i<n;i++){const a=(i+.5)/n*TAU;if(d<16&&Math.abs(Math.atan2(Math.sin(a-to),Math.cos(a-to)))<.75)continue;shoot(g,s.x+Math.sin(a)*4,s.z+Math.cos(a)*4,Math.sin(a)*10,Math.cos(a)*10,.5)}}}else s.dt+=dt}
+   if(left<=0){s.done=1;s.dt=0;s.z=s.z;g.kick=Math.max(g.kick,.6);ev.push(['slam',s.x,s.z,4.4]);const d=Math.hypot(p.x-s.x,p.z-s.z);if(play&&d<4&&p.inv<=0)hurt(g,r.phase?.21:.17,12);else if(play&&d<8)near(g,.2);const n=[7,9,11][r.phase],to=Math.atan2(p.x-s.x,p.z-s.z);for(let i=0;i<n;i++){const a=(i+.5)/n*TAU;if(d<16&&Math.abs(Math.atan2(Math.sin(a-to),Math.cos(a-to)))<.75)continue;shoot(g,s.x+Math.sin(a)*4,s.z+Math.cos(a)*4,Math.sin(a)*10,Math.cos(a)*10,.5)}}}else s.dt+=dt}
  g.slams=g.slams.filter(s=>!s.done||s.dt<.4);
  const w=r.sweep;if(w){w.wait-=dt;if(w.wait<0){w.t+=dt;const T=.95/g.heat;w.a=w.dir*mixn(-1.75,1.75,w.t/T);const bx=r.x+Math.sin(w.a)*w.R,bz=r.z-Math.cos(w.a)*w.R,d=Math.hypot(p.x-bx,p.z-bz);if(play&&d<2.7&&p.inv<=0){hurt(g,.2,14);p.vx=w.dir*22}else if(play&&d<6.5&&!w.g){w.g=1;near(g,.25)}if(w.t>T){if(--w.n>0){w.t=0;w.wait=.75;w.dir*=-1;w.g=0;w.a=w.dir*-1.75}else r.sweep=null}}else w.R=r.z-p.z+.8}
 }
@@ -146,43 +154,43 @@ function haulerAct(g,t,ph,every,end){const r=g.r,p=g.p;
 }
 // ---- the Diver: depth charges that show their ring first, foam that eats your speed, and the torpedo itself
 function diverAct(g,t,ph,every,end){const r=g.r,p=g.p,aim=Math.atan2(p.x+p.vx*.1-r.x,p.z-r.z);
- if(r.act==='charges'){const gap=[1.15,1,.95][ph],N=[3,3,4][ph];r.pose=(t+.15)%gap<gap*.55?'wind':'toss';every(.6,gap,.6+gap*(N-.5),n=>{const T=1.75-ph*.12,o=[[0],[-9.5,9.5],[0,(g.R()<.5?-1:1)*17],[-13,3]][n%4];for(const d of o){const x=clamp(p.x+p.vx*.2+d,-32,32);g.deep.push({x,z:p.z+p.v*T+(g.R()*5-1),t:0,T,fly:.55,fx:r.x,fz:r.z,R:[6,6.6,7][ph]})}g.ev.push('pew')});end(.6+gap*N+.6,.5)}
- else if(r.act==='bubbles'){r.pose='spread';every(.45,.19,ph?4:3.3,n=>{for(let i=0;i<(ph>1?3:2);i++){const a=Math.PI+(aim>0?aim-Math.PI:aim+Math.PI)*.65+Math.sin(n*.36+i*TAU/(ph>1?3:2))*.95;shoot(g,r.x,r.z-2,Math.sin(a)*11.5,Math.cos(a)*11.5,.85);g.shots[g.shots.length-1].turn=(n%2?1:-1)*.1}if(n%3===0)g.ev.push('pew')});end(ph?4.7:4,.7)}
- else if(r.act==='foam'){r.pose='haul';every(.25,.1,3.6,n=>{g.foam.push({x:r.x+(g.R()*3-1.5),z:r.z-3,r:0,R:3.1+g.R()*.9,t:0,s:g.R()*9});if(n%9===5)for(let i=-1;i<2;i++)shoot(g,r.x,r.z-2,Math.sin(aim+i*.3)*13,Math.cos(aim+i*.3)*13,.7);if(n%4===0)g.ev.push('foam')});end(4.4,.6)}
+ if(r.act==='charges'){const gap=[1.25,1,.8][ph],N=[3,4,6][ph];r.pose=(t+.15)%gap<gap*.55?'wind':'toss';every(.6,gap,.6+gap*(N-.5),n=>{const T=1.75-ph*.12,o=[[0],[-9.5,9.5],[0,(g.R()<.5?-1:1)*17],[-13,3]][n%4];for(const d of o){const x=clamp(p.x+p.vx*.2+d,-32,32),z=p.z+p.v*T+(g.R()*5-1),R=[5.8,6.6,7][ph];if(g.rocks.some(o=>Math.hypot(o.x-x,o.z-z)<R+o.r+4))continue;g.deep.push({x,z,t:0,T,fly:.55,fx:r.x,fz:r.z,R})}g.ev.push('pew')});end(.6+gap*N+.6,.5)}
+ else if(r.act==='bubbles'){r.pose='spread';every(.45,[.21,.17,.15][ph],ph?4:3.3,n=>{for(let i=0;i<(ph>1?3:2);i++){const a=Math.PI+(aim>0?aim-Math.PI:aim+Math.PI)*.65+Math.sin(n*.36+i*TAU/(ph>1?3:2))*.95;shoot(g,r.x,r.z-2,Math.sin(a)*11.5,Math.cos(a)*11.5,.85);g.shots[g.shots.length-1].turn=(n%2?1:-1)*.1}if(n%3===0)g.ev.push('pew')});end(ph?4.7:4,.7)}
+ else if(r.act==='foam'){r.pose='haul';every(.25,.1,3.6,n=>{g.foam.push({x:r.x+(g.R()*3-1.5),z:r.z-3,r:0,R:3.1+g.R()*.9,t:0,s:g.R()*9});if(n%9===5)for(let i=-1;i<2;i++)shoot(g,r.x,r.z-2,Math.sin(aim+i*.3)*13,Math.cos(aim+i*.3)*13,.7);if(ph>1&&n%13===7){const T=1.6,x=clamp(p.x+p.vx*.2,-32,32),z=p.z+p.v*T;if(!g.rocks.some(o=>Math.hypot(o.x-x,o.z-z)<11))g.deep.push({x,z,t:0,T,fly:.55,fx:r.x,fz:r.z,R:6})}if(n%4===0)g.ev.push('foam')});end(4.4,.6)}
  else if(r.act==='torpedo'){r.pose='idle';if(r.n===0){r.n=1;r.ram={t:0,x:r.x,lock:.8,w:3.7};g.ev.push('warn')}if(!r.ram&&t>1){if(ph&&r.n<(ph>1?3:2)){r.n++;r.ram={t:0,x:r.x,lock:.6,w:3.7};g.ev.push('warn')}else{r.act=null;r.wait=1}}}}
 // ---- the Skipper: glass floats, a net of light with one torn hole in it, and the same net dragged along the ground
 function skipAct(g,t,ph,every,end){const r=g.r,p=g.p;
- if(r.act==='floats'){r.pose=t%1<.5?'wind':'toss';every(.5,ph?.62:.8,ph?3.3:3,n=>{const s=n%2?1:-1,X=r.x+s*6.5,a=Math.atan2(p.x+p.vx*.12-X,p.z-r.z),k=ph?5:4;for(let i=0;i<k;i++)shoot(g,X,r.z-1,Math.sin(a+(i-(k-1)/2)*.2)*(13+(i%2)*2.2),Math.cos(a+(i-(k-1)/2)*.2)*(13+(i%2)*2.2),.8);g.ev.push('pew')});end(3.7,1.25)}
- else if(r.act==='net'){const N=ph>1?3:2,gap=[2.3,2.1,1.75][ph];r.pose=(t%gap)<.75?'haul':'toss';every(.15,gap,.15+gap*(N-.5),n=>{const w=[6.2,5.6,5.1][ph],gx=clamp(p.x+(g.R()<.5?-1:1)*(5+g.R()*8),-27,27);g.nets.push({gx,x0:gx,w,t:0,warn:.95,z:0,mv:ph?(g.R()<.5?-1:1)*(ph>1?5.5:4):0});g.ev.push('warn')});end(.15+gap*N+.9,.95)}
+ if(r.act==='floats'){r.pose=t%1<.5?'wind':'toss';every(.5,[.85,.58,.42][ph],ph?3.3:3,n=>{const s=n%2?1:-1,X=r.x+s*6.5,a=Math.atan2(p.x+p.vx*.12-X,p.z-r.z),k=[4,5,7][ph];for(let i=0;i<k;i++)shoot(g,X,r.z-1,Math.sin(a+(i-(k-1)/2)*.2)*(13+(i%2)*2.2),Math.cos(a+(i-(k-1)/2)*.2)*(13+(i%2)*2.2),.8);g.ev.push('pew')});end(3.7,1.25)}
+ else if(r.act==='net'){const N=[2,3,3][ph],gap=[2.4,2.1,1.85][ph];r.pose=(t%gap)<.75?'haul':'toss';every(.15,gap,.15+gap*(N-.5),n=>{const w=[6.2,5.6,5.1][ph],gx=wayOut(g,p.x+(g.R()<.5?-1:1)*(5+g.R()*8),w-1.5,27);g.nets.push({gx,x0:gx,w,t:0,warn:.95,z:0,mv:ph?(g.R()<.5?-1:1)*(ph>1?4.4:3.4):0});g.ev.push('warn')});end(.15+gap*N+.9,.95)}
  else if(r.act==='trawl'){r.pose='haul';if(r.n===0){r.n=1;r.trawl={t:0,T:[4,4.4,4.9][ph]};g.ev.push('warn')}if(!r.trawl){r.act=null;r.wait=1}}}
 function brineHaz(g,dt){const r=g.r,p=g.p,ev=g.ev,play=g.mode==='play';
- for(const d of g.deep){d.t+=dt;if(!d.land&&d.t>d.fly){d.land=1;ev.push(['spark',d.x,d.z])}if(!d.done&&d.t>=d.T){d.done=1;d.dt=0;g.kick=Math.max(g.kick,.45);ev.push(['slam',d.x,d.z]);const q=Math.hypot(p.x-d.x,p.z-d.z);if(play&&q<d.R&&p.inv<=0)hurt(g,[.19,.22,.24][r.phase],12);else if(play&&q<d.R+3.6)near(g,.2);if(r.phase)for(let i=0;i<6;i++){const a=(i+.5)/6*TAU;if(Math.hypot(d.x+Math.sin(a)*d.R-p.x,d.z+Math.cos(a)*d.R-p.z)>5)shoot(g,d.x+Math.sin(a)*d.R,d.z+Math.cos(a)*d.R,Math.sin(a)*8,Math.cos(a)*8,.55)}}else if(d.done)d.dt+=dt}
+ for(const d of g.deep){d.t+=dt;if(!d.land&&d.t>d.fly){d.land=1;ev.push(['spark',d.x,d.z])}if(!d.done&&d.t>=d.T){d.done=1;d.dt=0;g.kick=Math.max(g.kick,.45);ev.push(['slam',d.x,d.z,d.R]);const q=Math.hypot(p.x-d.x,p.z-d.z);if(play&&q<d.R&&p.inv<=0)hurt(g,[.19,.22,.24][r.phase],12);else if(play&&q<d.R+3.6)near(g,.2);if(r.phase)for(let i=0;i<6;i++){const a=(i+.5)/6*TAU;if(Math.hypot(d.x+Math.sin(a)*d.R-p.x,d.z+Math.cos(a)*d.R-p.z)>5)shoot(g,d.x+Math.sin(a)*d.R,d.z+Math.cos(a)*d.R,Math.sin(a)*8,Math.cos(a)*8,.55)}}else if(d.done)d.dt+=dt}
  g.deep=g.deep.filter(d=>!d.done||d.dt<.5);
  for(const f of g.foam){f.t+=dt;f.r=f.R*smooth(0,.5,f.t);if(play&&p.inv<=0&&Math.hypot(p.x-f.x,p.z-f.z)<f.r+.3){if(g.foamed<=0)ev.push('foamed');g.foamed=.22}}
  g.foam=g.foam.filter(f=>f.z>p.z-14);
  r.netOut=Math.max(0,(r.netOut||0)-dt);
  for(const n of g.nets){n.t+=dt;const a=n.t-n.warn;n.gx=n.x0+(n.mv?Math.sin(Math.max(0,a)*2.1)*n.mv:0);if(a<0){n.z=r.z-p.z-1;continue}if(!n.go){n.go=1;r.netOut=.9;ev.push('laser')}const D=1.55/g.heat,z0=33;n.z=mixn(z0,-14,a/D);const was=n.pz===undefined?z0:n.pz;n.pz=n.z;if(!n.hit&&was>0&&n.z<=0){n.hit=1;const dx=Math.abs(p.x-n.gx);if(play){if(dx>n.w&&p.inv<=0)hurt(g,[.2,.23,.25][r.phase],13);else if(dx<=n.w)g.slips++,near(g,dx>n.w-2?.35:.15)}}if(a>D)n.dead=1}g.nets=g.nets.filter(n=>!n.dead);
  const w=r.trawl;if(w){w.t+=dt;w.on=w.t>1.1&&w.t<w.T-.3;w.W=7;if(!r.dead&&w.on&&play){const dx=Math.abs(p.x-r.x);if(dx<w.W&&p.inv<=0){hurt(g,[.17,.2,.22][r.phase],11);p.vx=(p.x>=r.x?1:-1)*24}else if(dx<w.W+4&&!w.g){w.g=1;near(g,.2)}else if(dx>w.W+7)w.g=0}if(w.t>w.T||r.dead||r.stun>0)r.trawl=null}}
-function hurt(g,f,sp){const p=g.p;if(g.r.kind===2)f*=1.18;if(g.parts.foam)f*=.8;g.hits++;if(g.parts.plate&&!p.bare){p.bare=1;f=0;sp*=.5;g.ev.push(['plate',p.x,p.z])}p.inv=1.25;p.hurtT=0;p.fuse=Math.min(1,p.fuse+f*(.5+clamp((p.v-26)/22,0,1)*.45));p.v=Math.max(12,p.v-sp);g.kick=1;g.slowTo=.45;g.slowT=.16;g.ev.push('hit')}
-function hitR(g,n=1){const r=g.r;if(r.kind===3){if(!g.hook){g.hook={t:0,pull:0};g.kick=.4;g.hooks=(g.hooks||0)+1;g.ev.push('hook')}return}r.hp-=n;r.hurtT=0;g.kick=.8;g.slowTo=.25;g.slowT=.22;{const q=foeI(g,r.hitI);g.ev.push(['hitR',q.x,q.z])}if(g.parts.disc&&g.mode==='play'){g.slowTo=.5;g.slowT=.12}
+function hurt(g,f,sp){const p=g.p;g.pend=[];if(g.r.kind===2)f*=1.18;f*=LV(g,'foam',.9,.84,1);if(!g.vol&&g.r.kind!==3)f*=DMG[g.r.phase];if(g.esc)f*=(g.esc.ph?2.9:2.3)*(melee9(g)?1.5:1);g.hits++;if(g.parts.plate&&!p.bare){p.bare=1;f=0;sp*=.5;g.ev.push(['plate',p.x,p.z])}p.inv=1.25;p.hurtT=0;p.fuse=Math.min(1,p.fuse+f*(.5+clamp((p.v-26)/22,0,1)*.45));p.v=Math.max(12,p.v-sp);g.kick=1;g.slowTo=.45;g.slowT=.16;g.ev.push('hit')}
+function hitR(g,n=1){const r=g.r;if(g.tut){g.tuth=(g.tuth||0)+1;r.hurtT=0;g.kick=.6;g.ev.push(['hitR',r.x,r.z]);return}if(r.kind===3){if(!g.hook){g.hook={t:0,pull:0};g.kick=.4;g.hooks=(g.hooks||0)+1;g.ev.push('hook')}return}r.hp-=n;r.hurtT=0;g.kick=.8;g.slowTo=.25;g.slowT=.22;{const q=foeI(g,r.hitI);g.ev.push(['hitR',q.x,q.z])}if(g.parts.disc&&g.mode==='play'){g.slowTo=.5;g.slowT=.12}
  if(g.parts.chain&&r.hp>0){r.stun=n<1?.7:1.5;r.act=null;r.wait=.4;r.line=null;g.discs=[];r.sweep=null;g.slams=[];g.lasers=[];g.deep=[];g.nets=[];r.trawl=null;r.netOut=0;g.ev.push(['yank',r.x,r.z])}
  if(r.hp<=0){g.p.bare=0;g.shots.forEach(b=>g.ev.push(['spark',b.x,b.z]));g.shots=[];g.lasers=[];g.mines=[];g.slams=[];g.discs=[];g.deep=[];g.nets=[];g.foam=[];r.trawl=null;r.netOut=0;r.line=null;r.sweep=null;if(r.ram){r.ram=null;r.hop=0}r.phase++;
   if(r.phase>2&&g.vol){r.phase=2;r.dead=.001;g.mode='won';g.wonT=g.t;g.worms=[];r.act=null;g.slowTo=.3;g.slowT=1;g.kick=1;g.ev.push('boomR');return}
   if(r.phase>2){r.phase=2;g.mode='finish';g.fin={st:'pick',t:0,k:null,a:0};g.worms=[];r.act=null;r.stun=99;r.pose='stun';g.p.fuse=Math.min(g.p.fuse,.6);g.p.low=false;g.p.on=false;g.slowTo=.3;g.slowT=99;g.kick=1;g.ev.push('stagger');return}
   if(r.kind===2&&r.phase===2){const q=r.tw[1-r.hitI]||r;g.ev.push(['twin',r.tw[r.hitI].x,r.tw[r.hitI].z]);r.x=q.x;r.slot=1;r.shuf=1;r.tw=[{x:r.x,z:r.z,h:0,pt:9,s:r.hitI?0:1}];r.hitI=0}r.hp=4;r.stun=2.6;r.act=null;r.wait=.5;g.slowTo=.25;g.slowT=.9;g.kick=1;g.ev.push('phase')}}
-function attack(g,dt){if(g.tail)return;const r=g.r,p=g.p;
- if(!r.act){r.pose='idle';r.wait-=dt;if(r.wait<=0){const L=PHASES[r.kind][r.phase];r.act=L[r.k++%L.length];r.at=0;r.n=0}return}
- const t=r.at,ph=r.phase,every=(from,gap,to,fn)=>{while(r.n<Math.floor((Math.min(t,to)-from)/gap)+1&&t>=from){fn(r.n);r.n++}},end=(T,w)=>{if(t>T){r.act=null;r.wait=w}};
+function attack(g,dt){if(g.tail||g.esc&&!escOn(g))return;const r=g.r,p=g.p;
+ if(!r.act){r.pose='idle';r.wait-=dt;if(r.wait<=0){const L=g.esc?RACT[r.phase]:PHASES[r.kind][r.phase];r.act=L[r.k++%L.length];if((r.act==='trawl'||r.act==='torpedo')&&rocky(g,p.x,13,100)&&r.held!==r.k){L.length>1&&(r.act=L[r.k%L.length]);r.held=r.k+1}r.at=0;r.n=0}return}
+ const t=r.at,ph=r.phase,every=(from,gap,to,fn)=>{while(r.n<Math.floor((Math.min(t,to)-from)/gap)+1&&t>=from){fn(r.n);r.n++}},end=(T,w)=>{if(t>T){r.act=null;r.wait=w*(g.vol||r.kind===3?1:BREAK9[ph])}};
  const rel=p.v-REF,tt=Math.max(.2,(r.z-p.z)/Math.max(8,15*EASE[ph]*g.heat+rel)),aim=Math.atan2(p.x+p.vx*.12-r.x,p.z+rel*tt-r.z);
  if(r.kind===1){haulerAct(g,t,ph,every,end);return}if(r.kind===2){twinAct(g,t,ph,every,end);return}if(r.kind===3){truckAct(g,t,ph,every,end);return}if(r.kind===4){diverAct(g,t,ph,every,end);return}if(r.kind===5){skipAct(g,t,ph,every,end);return}
- if(r.act==='fan'){r.pose=t<.55?'windup':'thrust';every(.55,ph?.62:.85,ph?2.72:2.3,n=>{const k=ph>1?7:ph?5+n%2:4+n%2;for(let i=0;i<k;i++){const a=aim+(i-(k-1)/2)*(ph?.2:.26);shoot(g,r.x,r.z-2,Math.sin(a)*15,Math.cos(a)*15)}g.ev.push('pew')});end(3.1,.7)}
- else if(r.act==='ring'){r.pose=t<.9?'gather':'spread';if(r.n===0&&t<.1)r.gx=clamp(p.x+(g.R()<.5?-1:1)*(4+g.R()*4),-27,27);
+ if(r.act==='fan'){r.pose=t<.55?'windup':'thrust';every(.55,[.85,.62,.5][ph],ph?2.72:2.3,n=>{const k=ph>1?8+n%2:ph?5+n%2:4+n%2,v=ph>1&&n%2?18.5:15;for(let i=0;i<k;i++){const a=aim+(i-(k-1)/2)*[.26,.2,.19][ph];shoot(g,r.x,r.z-2,Math.sin(a)*v,Math.cos(a)*v)}g.ev.push('pew')});end(3.1,.7)}
+ else if(r.act==='ring'){r.pose=t<.9?'gather':'spread';if(r.n===0&&t<.1)r.gx=wayOut(g,p.x+(g.R()<.5?-1:1)*(4+g.R()*4),3,27);
   // every circle leaves one wide opening, and the lane to it is lit on the sand before it fires
-  every(.9,1.25,.9+1.25*2.5,n=>{const k=20,s=11.5*EASE[ph]*g.heat,tr=(r.z-p.z)/Math.max(6,s+rel),ga=Math.atan2(r.gx-r.x,p.z+rel*tr-r.z);for(let i=0;i<k;i++){const a=(i+n*.5)/k*TAU;if(Math.abs(Math.atan2(Math.sin(a-ga),Math.cos(a-ga)))<.3)continue;shoot(g,r.x,r.z,Math.sin(a)*11.5,Math.cos(a)*11.5)}g.ev.push('pew');r.gx=clamp(r.gx+(g.R()*2-1)*5,-27,27)});end(4.4,1)}
- else if(r.act==='wall'){r.pose=t<.7?'raise':'slam';every(.7,1.25,.7+1.25*(ph?2.5:1.5),n=>{const gapx=clamp(p.x+(g.R()*2-1)*13,-28,28),w=ph?4:5.5;for(let x=-35;x<=35;x+=2.2)if(Math.abs(x-gapx)>w)shoot(g,x,r.z-2,0,-12.5,.7);g.ev.push('pew')});end(ph?4.4:3.2,1)}
- else if(r.act==='spiral'){r.pose='twirl';every(.6,.1,4.2,n=>{for(let i=0;i<(ph>1?3:2);i++){const a=n*.27+i*TAU/(ph>1?3:2);shoot(g,r.x,r.z,Math.sin(a)*12,Math.cos(a)*12,.55)}if(n%4==0)g.ev.push('pew')});end(4.7,1)}
+  every(.9,[1.25,1.1,.95][ph],.9+[3.1,3.4,3.9][ph],n=>{const k=[20,24,28][ph],s=11.5*EASE[ph]*g.heat,tr=(r.z-p.z)/Math.max(6,s+rel),ga=Math.atan2(r.gx-r.x,p.z+rel*tr-r.z);for(let i=0;i<k;i++){const a=(i+n*.5)/k*TAU;if(Math.abs(Math.atan2(Math.sin(a-ga),Math.cos(a-ga)))<[.32,.27,.23][ph])continue;shoot(g,r.x,r.z,Math.sin(a)*11.5,Math.cos(a)*11.5)}g.ev.push('pew');r.gx=wayOut(g,r.gx+(ph?(g.R()<.5?-1:1)*(ph*3+g.R()*3):(g.R()*2-1)*5),3,27)});end([4.4,4.7,5.2][ph],1)}
+ else if(r.act==='wall'){r.pose=t<.7?'raise':'slam';every(.7,[1.3,1.2,.95][ph],.7+[1.95,3,3.6][ph],n=>{const w=[5.5,4.2,3.9][ph],gapx=wayOut(g,p.x+(g.R()<.5?-1:1)*(3+g.R()*[8,9,7][ph]),w);for(let x=-35;x<=35;x+=2.2)if(Math.abs(x-gapx)>w)shoot(g,x,r.z-2,0,-12.5,.7);g.ev.push('pew')});end([3.3,4.4,4.8][ph],1)}
+ else if(r.act==='spiral'){r.pose='twirl';every(.6,.1,4.2,n=>{for(let i=0;i<(ph>1?3:2);i++){const a=(ph>1&&n>21?42-n:n)*.27+i*TAU/(ph>1?3:2);shoot(g,r.x,r.z,Math.sin(a)*12,Math.cos(a)*12,.55)}if(n%4==0)g.ev.push('pew')});end(4.7,1)}
  else if(r.act==='flower'){r.pose=t<.6?'gather':'spread';every(.6,.5,.6+.5*5.5,n=>{const k=12;for(let i=0;i<k;i++){const a=(i+(n%2)*.5)/k*TAU;shoot(g,r.x,r.z,Math.sin(a)*13,Math.cos(a)*13,.55);g.shots[g.shots.length-1].turn=n%2?.22:-.22}g.ev.push('pew')});end(4.2,1)}
- else if(r.act==='laser'){r.pose=t%1.5<.95?'aim':'thrust';every(.1,1.5,3.2,n=>{const o=n%2?4.4:0;for(let i=-1;i<2;i++)g.lasers.push({x:clamp(p.x+i*9.6+o,-35,35),t:0,warn:1});g.ev.push('warn')});end(4.9,.7)}
+ else if(r.act==='laser'){r.pose=t%1.5<.95?'aim':'thrust';every(.1,[1.5,1.4,.95][ph],3.2,n=>{const o=n%2?4.4:0,K=ph>1?2:1;for(let i=-K;i<=K;i++)g.lasers.push({x:clamp(p.x+i*9.6+o,-35,35),t:0,warn:ph>1?.9:1});g.ev.push('warn')});end(4.6,.7)}
  else if(r.act==='worm'){r.pose=t<1.2?'raise':'slam';every(.2,1.7,ph>1?2:.3,n=>{g.worms.push({x:clamp(p.x+(g.R()*2-1)*9+13*(g.R()<.5?1:-1),-30,30),z:p.z+REF*3.1,t:0,up:-30});g.ev.push('warn')});end(3.6,.6)}
 }
 // a cautious autopilot, used for the title screen and for testing the difficulty
@@ -206,4 +214,4 @@ function bot(g){if(g.tail)return tailBot(g);const p=g.p,out={x:0,y:0,boost:false
  return out}
 // follows the truck and keeps out of the lights, for testing how hard the drive is
 function tailBot(g){const p=g.p;let best=1e9,o={x:0,y:0,boost:p.v<29};for(let i=-4;i<=4;i++){let c=Math.max(0,Math.abs(p.x+i*2.2-g.r.x)-8)*.6+Math.abs(i/4-p.sx)*.2;for(const T of[.15,.35,.6,.9]){const x=p.x+i/4*18*T;for(const l of g.lamps){const n=lampsAt(g,g.lampT+T)[g.lamps.indexOf(l)]||l,k=1-Math.exp(-T*3.2),lx=l.x+(n.x-l.x)*k,d=Math.hypot(x-lx,(p.z-l.z)*.85);if(d<l.r+2)c+=(l.r+2-d)*3}for(const q of g.rocks){const d=Math.hypot(q.x-x,q.z-p.z-p.v*T)-q.r;if(d<2)c+=(2-d)*9}if(g.scan)c+=Math.max(0,Math.abs(x-g.scan.gx)-3)*1.2}if(c<best){best=c;o.x=i/4}}return o}
-if(typeof module!=='undefined')module.exports={foeAt,clamp,hitR,chooseKill,newGame,step,bot,LINE,REF};
+if(typeof module!=='undefined')module.exports={PHASES,foeAt,clamp,hitR,chooseKill,newGame,step,bot,LINE,REF};

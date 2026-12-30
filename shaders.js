@@ -203,7 +203,7 @@ void main(){
  { // riders: solid colour snapped to teletext blocks, finer than the scenery's characters
   vec2 b=(floor(u*blk)+.5)/blk;float s=kick*4./blk.x;vec4 a=texture(crew,b);
   if(a.a>.42){vec3 k=a.rgb/a.a;vec2 f=fract(u*blk);float gap=.86+.14*step(.12,f.y);
-   bool nb=k.b>k.r+.12,nr=k.r>k.b+.2;float L=max(k.r,k.b);vec3 hue=nb?cy:(nr?cr2:ink);bool acc=nb||nr;
+   bool nb=k.b>k.r+.12,nr=k.r>k.b+.2;float L=max(k.r,k.b);vec3 hue=nb?cy:(nr?cr2:ink);bool acc=nb||nr;if(wipe<0.){float mx=max(L,k.g),mn=min(k.r,min(k.g,k.b));L=mx;acc=mx-mn>.2;hue=acc?k/max(mx,.01):ink;}
    if(acc?L>.72:L>.74)c=hue*gap*(acc?1.08:.95);
    else if(L<.17)c=bg*1.15;
    else{ // cloth and metal are written in small characters, like the ruins
