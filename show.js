@@ -820,8 +820,6 @@ addEventListener('keyup',e=>{if((e.code==='Space'||e.code==='Enter')&&scope8()&&
 document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest&&e.target.closest(OK8);if(b&&b!==sel7&&!b.disabled){sel8(b);const S=scope8();near9[0]=S?S.id:''}});
 // ---- dev mode. Tap the title five times, or press the key under Escape. Jump around the game, set money, start any fight.
 // The first time anything is changed, the real save is put aside so it can be brought back.
-// on the public page, dev mode only opens when the address ends in #dev
-const DEVOK=!/github\.io$/.test(location.hostname)||/dev/.test(location.hash);
 const DEV={open:false,on:false,god:false,slots:[null,null,null],real:null,msg:''};try{Object.assign(DEV,JSON.parse(localStorage.getItem('sunskiff-dev')||'{}'),{open:false,god:false,msg:''})}catch(e){}
 const Z6=()=>[0,0,0,0,0,0],copy9=o=>JSON.parse(JSON.stringify(o)),keepDev=()=>{try{localStorage.setItem('sunskiff-dev',JSON.stringify({on:DEV.on,slots:DEV.slots,real:DEV.real}))}catch(e){}};
 const snap9=()=>copy9({bank:TE?TE.bank:demo?bank:book.bank,drone,played,best,shed,st,run:run?{...run,live:false,have:run.live||run.have}:null,got,seen}),aside=()=>{if(!DEV.real){DEV.real=snap9();keepDev()}};
@@ -843,7 +841,7 @@ const JUMPS=[['Brand new','the opening, $500',{fresh:1,bank:500}],
 function devBank(v){aside();v=Math.max(0,Math.min(1e9,Math.round(v)||0));bank=v;book.bank=v;save();$('tb').textContent=v;$('bal').textContent=v;if(demo&&!$('title').hidden)den()}
 function devParts(n){aside();const L=PARTS.filter(p=>!rip(p)||ROSTER.includes(p.from));shed.own=n?L.filter(p=>n>1||!rip(p)).map(p=>p.id):[];shed.lv={};if(n>1)for(const p of L)if(p.up)shed.lv[p.id]=2;shed.fit=n?{extra:'coil',body:'foam',board:'fin',power:'cell',weapon:'tip',soft:'sniff'}:{};saveShed();if(run){run.kit=fitted();saveRun()}if(!demo&&!mis)G.parts=fitted();if(demo&&!$('title').hidden)den()}
 function devRace(k,ph){aside();if(!run)run={drones:CREW,fight:1,phase:0,lost:0,from:bank,live:false,have:false,kit:{},foe:null,matched:false,last:null};Object.assign(run,{foe:k,phase:ph,matched:true,have:true,kit:fitted(),cost:whole9()});devShow(false);launch()}
-function devShow(v){if(v!==false&&!DEVOK)return;DEV.open=v===undefined?!DEV.open:v;if(DEV.open&&!DEV.on){DEV.on=true;keepDev()}$('dev').hidden=!DEV.open;stick.id=hold=null;for(const k in keys)keys[k]=false;devTabs();if(DEV.open){DEV.msg='';drawDev()}}
+function devShow(v){DEV.open=v===undefined?!DEV.open:v;if(DEV.open&&!DEV.on){DEV.on=true;keepDev()}$('dev').hidden=!DEV.open;stick.id=hold=null;for(const k in keys)keys[k]=false;devTabs();if(DEV.open){DEV.msg='';drawDev()}}
 const devTabs=()=>{for(const i of['devb','devc'])$(i).hidden=!DEV.on};
 let dk=0,dp=0;
 function drawDev(){const B=(a,t,c='')=>`<button data-a="${a}" class="${c}">${t}</button>`,inR=!demo&&!shownRes,fight=inR&&!mis;
