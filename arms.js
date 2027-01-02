@@ -69,9 +69,10 @@ function draw(){const u=H/600,w0=W/u,fit=c=>c.setTransform(src.width/w0,0,0,src.
  if(still){x.setTransform(1,0,0,1,0,0);x.drawImage(cas,0,0)}else arms(u,w0);
  if(!gl)return;gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);gl.drawArrays(gl.TRIANGLES,0,3)}
 function arms(u,w0){for(const m of[B,A]){if(!m)continue;const X=m.X/u,Y=m.Y/u,w=w0*m.s,h=600*m.s,tx=w0/2+X,ty=300+Y-h/2,e=w0/2+X*.74+(X<0?-1:1)*70,ey=30+Math.abs(m.r)*30;tube([w0/2+X*.42-60,-20,e,ey],26,.5);tube([e,ey,tx,ty+30],22,.6);disc(e,ey,19,G(.75));disc(e,ey,8,G(.1));shell(m.k,tx,300+Y,w,h,m.r,(H<480?.8:1)*m.s/M());if(m.off!==undefined&&m.off<1){x.save();x.translate(tx,300+Y);x.rotate(m.r);const q=m.off,a=w*(q<.5?.96:.96*(1-(q-.5)*2)),c=q<.5?Math.max(4,h*.9*(1-q*2)):4;box(-a/2,-c/2,a,c,2,G(.85,[220,255,235]));x.restore()}tube([tx-w*.3,ty+h+18,tx-w*.35-X*.2,630,w0*.3,590,w0*.18,620],9,.55,YE);tube([tx+w*.2,ty+h+18,tx+w*.3-X*.3,640,w0*.8,590,w0*.86,620],11,.5)}}
-function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000);last=t;now+=dt;if(!ready||document.hidden||rig.hidden)return;heat*=Math.exp(-dt*1.1);turnA+=dt*heat*14;
+let raf=0;
+function tick(t){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000);last=t;now+=dt;if(!ready||document.hidden||rig.hidden)return;heat*=Math.exp(-dt*1.1);turnA+=dt*heat*14;
  if(mode){const u=now-t0,R=rest();if(mode==='swing'){const k=over((u-.08)/.34);A.X=mix(W*1.15,0,k);A.r=mix(.4,0,k);A.Y=R.Y+Math.abs(A.r)*90*H/600;if(B){const q=cl((u-.07)/.27);B.X=-W*1.2*q*q;B.r=-.4*q*q;B.Y=R.Y+Math.abs(B.r)*90*H/600;B.off=cl(u/.13);if(q>=1)B=null}if(u>.44){mode='';B=null;A={k:cur,...R};tv.classList.remove('off');place()}}
   else{const k=cl(u/(mode==='in'?.26:.36)),e=mode==='in'?k*k*k:1-Math.pow(1-k,3),p=mode==='in'?1-e:e;A.s=mix(1,R.s,p);A.Y=R.Y*p;if(k>=1){if(mode==='in')rig.hidden=true;mode='';if(id9)A={k:cur,...R};tv.classList.remove('mv')}place()}}
  if(mode||now-drawn>(heat>.5?.05:.2)){drawn=now;if(!rig.hidden)draw()}}
-requestAnimationFrame(tick);
-return{hook(z,s){zoom=z;snd=s},go,layout,measure,get scale(){return id9?M():1},get dark(){return mode==='swing'},get ready(){return ready},get busy(){return!!mode||!glass.hidden},get on(){return id9}}})();
+raf=requestAnimationFrame(tick);
+return{sleep(z){cancelAnimationFrame(raf);if(!z){last=performance.now();raf=requestAnimationFrame(tick)}},hook(z,s){zoom=z;snd=s},go,layout,measure,get scale(){return id9?M():1},get dark(){return mode==='swing'},get ready(){return ready},get busy(){return!!mode||!glass.hidden},get on(){return id9}}})();
